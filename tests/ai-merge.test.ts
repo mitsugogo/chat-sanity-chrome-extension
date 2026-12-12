@@ -50,13 +50,48 @@ describe('AI結果と設定の合成', () => {
     expect(createFilterEngine()(message, value, learned).action).toBe('allow');
   });
   it('無効カテゴリによる非表示を適用しない', () => {
+    const value = settings();
+    value.profiles.event.categories.spoiler.enabled = false;
     expect(
-      mergeAiResult(
-        base,
-        { id: '1', category: 'spoiler', score: 1 },
-        settings(),
-      ),
+      mergeAiResult(base, { id: '1', category: 'spoiler', score: 1 }, value),
     ).toEqual({ ...base, needsAi: false });
+  });
+  it('曖昧域のネタバレ候補はAIのspoiler判定でモザイク以上にする', () => {
+    const value = settings();
+    const spoilerBase: FilterResult = {
+      score: 0.41,
+      action: 'allow',
+      categories: ['spoiler'],
+      reasons: ['展開予想・考察の文脈確認候補'],
+      needsAi: true,
+      ruleDisposition: 'matched',
+    };
+    const merged = mergeAiResult(
+      spoilerBase,
+      { id: '1', category: 'spoiler', action: 'blur', confidence: 0.62 },
+      value,
+    );
+    expect(merged.categories).toEqual(['spoiler']);
+    expect(merged.action).toBe('blur');
+  });
+  it('AIの鳩判定も薄表示ではなくモザイクにする', () => {
+    const merged = mergeAiResult(
+      base,
+      { id: '1', category: 'pigeon', action: 'blur', confidence: 0.6 },
+      settings(),
+    );
+    expect(merged.score).toBeLessThan(0.75);
+    expect(merged.action).toBe('blur');
+  });
+  it('カテゴリの表示方法を明示した場合はモザイク優先より設定を尊重する', () => {
+    const value = settings();
+    value.profiles.event.categories.spoiler.mode = 'dim';
+    const merged = mergeAiResult(
+      base,
+      { id: '1', category: 'spoiler', action: 'blur', confidence: 0.95 },
+      value,
+    );
+    expect(merged.action).toBe('dim');
   });
   it('カテゴリの重みを適用する', () => {
     const value = settings();

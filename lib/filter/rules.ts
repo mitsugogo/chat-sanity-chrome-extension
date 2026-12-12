@@ -1,5 +1,5 @@
 import type { ConfigurableCategory } from '../types';
-import { extractFeatures } from './features';
+import { extractFeatures, type ExtractedFeatures } from './features';
 import { isObviouslySafe } from './obvious-safe';
 
 export interface RuleMatch {
@@ -272,37 +272,20 @@ const RULES: CategoryRule[] = [
       },
     ],
   },
-  {
-    category: 'spoiler',
-    patterns: [
-      {
-        expression: /(?:犯人|正体|ラスボス|黒幕)(?:は|が).{0,20}/u,
-        score: 0.9,
-        reason: '先の展開を示す表現',
-      },
-      {
-        expression:
-          /ネタバレ.{0,12}(?:だけど|すると|は|です|注意)|(?:答え|攻略).{0,8}(?:は|を言うと)/u,
-        score: 0.96,
-        reason: 'ネタバレを明示する表現',
-      },
-      {
-        expression:
-          /(?:このあと|次|後半).{0,20}(?:死ぬ|裏切る|仲間になる|ボス|結末|エンディング|出てくる)/u,
-        score: 0.72,
-        reason: '先の展開を示唆する表現',
-      },
-    ],
-  },
 ];
 
 export function matchRules(
   text: string,
   knownNames: string[] = [],
+  precomputed?: ExtractedFeatures,
 ): RuleMatch[] {
   if (isObviouslySafe(text)) return [];
   const matches: RuleMatch[] = [];
-  const features = extractFeatures(text, knownNames);
+  const features = precomputed ?? extractFeatures(text, knownNames);
+  const pigeonNegated =
+    /(?:鳩|伝書鳩|他枠|別枠|他視点|別視点|他の配信|別の配信)(?:の話|情報|行為|コメ)?(?:は|を|も)?(?:禁止|厳禁|やめ|止め|ng|ダメ|だめ|駄目|しないで|するな|すんな|控え|よくない|良くない|持ち込(?:まない|むな|み禁止)|なし|無し|勘弁)/iu.test(
+      text,
+    );
   for (const rule of RULES) {
     // These categories need target and syntax information that a broad raw
     // regular expression cannot supply. Their feature detectors below are the
@@ -313,6 +296,7 @@ export function matchRules(
       rule.category === 'complaint'
     )
       continue;
+    if (rule.category === 'pigeon' && pigeonNegated) continue;
     for (const [patternIndex, pattern] of rule.patterns.entries()) {
       const occurrence = pattern.expression.exec(text);
       if (!occurrence) continue;
@@ -392,6 +376,8 @@ export function matchRules(
   addFeature('comparison', features.comparison, 'COMPARISON_FEATURE_001');
   addFeature('complaint', features.complaint, 'COMPLAINT_FEATURE_001');
   addFeature('backseat', features.powerProInstruction, 'BACKSEAT_POWERPRO_001');
+  addFeature('spoiler', features.spoiler, 'SPOILER_FEATURE_001');
+  addFeature('pigeon', features.pigeon, 'PIGEON_FEATURE_001');
 
   if (features.imperative.matched) {
     const hasPersonTarget =

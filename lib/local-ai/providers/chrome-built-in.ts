@@ -1,7 +1,9 @@
 import type { LmClassificationItem, LmClassificationResult } from '../../types';
+import { normalizeText } from '../../filter/normalize';
 import {
   CHROME_CLASSIFICATION_SYSTEM_PROMPT,
-  createClassificationInput,
+  CHROME_TEXT_LIMIT,
+  createChromeClassificationInput,
   createChromeClassificationSchema,
 } from '../prompt';
 import type { LocalAiAvailability, LocalAiProvider } from '../types';
@@ -39,6 +41,8 @@ interface LanguageModelApiLike {
 
 export const CHROME_BUILT_IN_INFERENCE_TIMEOUT_MS = 10_000;
 export const CHROME_BUILT_IN_FAILURE_COOLDOWN_MS = 5 * 60_000;
+/** `LanguageModel.availability()` is not free; a ready model stays ready. */
+export const CHROME_BUILT_IN_AVAILABILITY_CACHE_MS = 30_000;
 export const MODEL_OPTIONS = {
   topK: 1,
   temperature: 0,
@@ -109,14 +113,21 @@ export class ChromeBuiltInAiProvider implements LocalAiProvider {
   private baseSessionPromise: Promise<LanguageModelSessionLike> | undefined;
   private queue: Promise<unknown> = Promise.resolve();
   private suspendedUntil = 0;
+  private availableUntil = 0;
 
   constructor(
     private readonly timeoutMs = CHROME_BUILT_IN_INFERENCE_TIMEOUT_MS,
   ) {}
 
-  getAvailability(): Promise<LocalAiAvailability> {
-    if (this.isSuspended()) return Promise.resolve('unavailable');
-    return getChromeBuiltInAvailability();
+  async getAvailability(): Promise<LocalAiAvailability> {
+    if (this.isSuspended()) return 'unavailable';
+    if (this.availableUntil > Date.now()) return 'available';
+    const availability = await getChromeBuiltInAvailability();
+    this.availableUntil =
+      availability === 'available'
+        ? Date.now() + CHROME_BUILT_IN_AVAILABILITY_CACHE_MS
+        : 0;
+    return availability;
   }
 
   async classify(
@@ -155,6 +166,7 @@ export class ChromeBuiltInAiProvider implements LocalAiProvider {
     } catch (error) {
       if (!options?.signal?.aborted) {
         this.suspendedUntil = Date.now() + CHROME_BUILT_IN_FAILURE_COOLDOWN_MS;
+        this.availableUntil = 0;
         this.resetBaseSession();
       }
       throw toChromeAiError(error, signal.aborted && !options?.signal?.aborted);
@@ -167,6 +179,19 @@ export class ChromeBuiltInAiProvider implements LocalAiProvider {
     items: LmClassificationItem[],
     signal: AbortSignal,
   ): Promise<LmClassificationResult[]> {
+    // Identical texts in one burst are classified once, and every unique text
+    // gets a one-character batch ID that the model echoes instead of a UUID.
+    const slots = new Map<string, string>();
+    const wireItems: LmClassificationItem[] = [];
+    const slotOf = items.map((item) => {
+      const key = normalizeText(item.text).slice(0, CHROME_TEXT_LIMIT);
+      const existing = slots.get(key);
+      if (existing !== undefined) return existing;
+      const slot = String(wireItems.length);
+      slots.set(key, slot);
+      wireItems.push({ ...item, id: slot });
+      return slot;
+    });
     let session: LanguageModelSessionLike | undefined;
     try {
       throwIfAborted(signal);
@@ -176,11 +201,16 @@ export class ChromeBuiltInAiProvider implements LocalAiProvider {
       // Prompt API が "signal is aborted without reason" を返す。
       session = await base.clone();
       throwIfAborted(signal);
-      const raw = await session.prompt(createClassificationInput(items), {
-        responseConstraint: createChromeClassificationSchema(items.length),
-        omitResponseConstraintInput: true,
-        signal,
-      });
+      const raw = await session.prompt(
+        createChromeClassificationInput(wireItems),
+        {
+          responseConstraint: createChromeClassificationSchema(
+            wireItems.length,
+          ),
+          omitResponseConstraintInput: true,
+          signal,
+        },
+      );
       let parsed: unknown;
       try {
         parsed = JSON.parse(raw);
@@ -190,11 +220,19 @@ export class ChromeBuiltInAiProvider implements LocalAiProvider {
       if (!parsed || typeof parsed !== 'object' || !('results' in parsed)) {
         throw new Error('Chrome内蔵AIの応答形式が不正です。');
       }
-      return validateResults(
-        (parsed as { results: unknown }).results,
-        items,
-        'Chrome内蔵AI',
+      const bySlot = new Map(
+        validateResults(
+          (parsed as { results: unknown }).results,
+          wireItems,
+          'Chrome内蔵AI',
+        ).map((result) => [result.id, result]),
       );
+      return items.map((item, index) => {
+        const result = bySlot.get(slotOf[index] ?? '');
+        if (!result)
+          throw new Error('Chrome内蔵AIの分類結果が不足しています。');
+        return { ...result, id: item.id };
+      });
     } finally {
       session?.destroy();
     }

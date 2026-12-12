@@ -102,10 +102,7 @@ export function createFilterEngine() {
     }
 
     if (
-      settings.allowedWords.some(
-        (word) =>
-          normalizeText(word).length > 0 && text.includes(normalizeText(word)),
-      )
+      normalizedWords(settings.allowedWords).some((word) => text.includes(word))
     ) {
       return result(
         0,
@@ -118,10 +115,7 @@ export function createFilterEngine() {
     }
 
     if (
-      settings.blockedWords.some(
-        (word) =>
-          normalizeText(word).length > 0 && text.includes(normalizeText(word)),
-      )
+      normalizedWords(settings.blockedWords).some((word) => text.includes(word))
     ) {
       return result(
         1,
@@ -177,7 +171,10 @@ export function createFilterEngine() {
     }
 
     const candidates = prefilter(text);
-    const ruleMatches = matchRules(text, context?.targetNames);
+    // Feature extraction is the most expensive rule step. Run it once and
+    // share it between rule matching and the context modifiers below.
+    const extracted = extractFeatures(text, context?.targetNames);
+    const ruleMatches = matchRules(text, context?.targetNames, extracted);
     if (
       isLocalAiConfigured(settings) &&
       settings.lmStudio.sessionLearning &&
@@ -222,7 +219,6 @@ export function createFilterEngine() {
       if (!reasons.includes(match.reason)) reasons.push(match.reason);
     }
 
-    const extracted = extractFeatures(text, context?.targetNames);
     for (const feature of [
       extracted.safeContext.feature,
       extracted.question.feature,
@@ -264,7 +260,7 @@ export function createFilterEngine() {
 
     score = applySessionBoost(score, context?.sessionBoost, reasons, features);
     score = clamp(score);
-    const action = actionForResult(score, categories, profile);
+    const action = actionForResult(score, categories, profile, categoryScores);
     const needsAi =
       isLocalAiConfigured(settings) &&
       score >= settings.lmStudio.uncertainMin &&
@@ -366,7 +362,9 @@ export function mergeAiResult(
     score,
     categories: [ai.category],
     reasons,
-    action: actionForResult(score, [ai.category], profile),
+    action: actionForResult(score, [ai.category], profile, {
+      [ai.category]: score,
+    }),
     needsAi: false,
     ruleDisposition: base.ruleDisposition,
     confidence: scoreFromAi(ai) ?? score,
@@ -556,10 +554,18 @@ function categoryLabel(category: FilterCategory): string {
   return CATEGORY_LABELS[category as keyof typeof CATEGORY_LABELS] ?? category;
 }
 
+/**
+ * Categories whose harm cannot be undone once read. A comment that already
+ * reached the dim threshold is mosaicked instead of only dimmed, because a
+ * dimmed spoiler is still readable. Explicit per-category modes still win.
+ */
+const MOSAIC_FIRST_CATEGORIES = ['spoiler', 'pigeon'] as const;
+
 function actionForResult(
   score: number,
   categories: FilterResult['categories'],
   profile: SettingsV1['profiles'][SettingsV1['activePreset']],
+  categoryScores?: Partial<Record<FilterCategory, number>>,
 ): FilterAction {
   if (categories.includes('hidden_user')) return 'hide';
   if (categories.includes('spam'))
@@ -569,7 +575,29 @@ function actionForResult(
     const mode = profile.categories[category].mode;
     if (mode && mode !== 'threshold') return mode;
   }
-  return actionForScore(score, profile.thresholds);
+  const action = actionForScore(score, profile.thresholds);
+  if (action !== 'dim') return action;
+  const mosaicFirst = MOSAIC_FIRST_CATEGORIES.some(
+    (value) =>
+      categories.includes(value) &&
+      profile.categories[value].enabled &&
+      (profile.categories[value].mode ?? 'threshold') === 'threshold' &&
+      (categoryScores?.[value] ?? 0) >= profile.thresholds.dim,
+  );
+  return mosaicFirst ? 'blur' : action;
+}
+
+const normalizedWordCache = new WeakMap<readonly string[], string[]>();
+
+/** Settings objects are replaced on change, so the list identity is a safe key. */
+function normalizedWords(words: readonly string[]): string[] {
+  const cached = normalizedWordCache.get(words);
+  if (cached) return cached;
+  const normalized = words
+    .map((word) => normalizeText(word))
+    .filter((word) => word.length > 0);
+  normalizedWordCache.set(words, normalized);
+  return normalized;
 }
 
 function scoreFromAi(ai: LmClassificationResult): number | null {

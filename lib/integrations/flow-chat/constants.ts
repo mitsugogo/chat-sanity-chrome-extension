@@ -1,4 +1,5 @@
 import type {
+  FilterResult,
   FlowChatDecisionSource,
   FlowChatSettings,
   SettingsV1,
@@ -48,6 +49,26 @@ export function resolveFlowChatThreshold(
     return clamp(flowSettings.customThreshold ?? profile.thresholds.blur, 0, 1);
   }
   return profile.thresholds.blur;
+}
+
+/**
+ * A comment is kept off the video when its score reaches the configured level
+ * or when the chat already renders it at that level. The second condition
+ * covers display decisions that are not purely score-based: an explicit
+ * per-category mode, and spoilers/pigeons mosaicked from the dim threshold.
+ * A custom threshold stays purely score-based.
+ */
+export function shouldExcludeFromFlowChat(
+  result: Pick<FilterResult, 'score' | 'action'>,
+  settings: Pick<SettingsV1, 'activePreset' | 'profiles' | 'flowChat'>,
+): boolean {
+  const score = Math.min(1, Math.max(0, result.score));
+  if (score >= resolveFlowChatThreshold(settings)) return true;
+  const level = settings.flowChat.exclusionLevel;
+  if (level === 'blur')
+    return result.action === 'blur' || result.action === 'hide';
+  if (level === 'hide') return result.action === 'hide';
+  return false;
 }
 
 function clamp(value: number, min: number, max: number): number {

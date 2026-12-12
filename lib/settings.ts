@@ -45,8 +45,8 @@ export const PRESET_LABELS: Record<PresetId, string> = {
 };
 
 export const PRESET_DESCRIPTIONS: Record<PresetId, string> = {
-  normal: '暴言・攻撃と連投スパムを中心に抑えます',
-  event: '指示・鳩・対立煽り・杞憂を強めに抑えます',
+  normal: '暴言・攻撃・ネタバレと連投スパムを中心に抑えます',
+  event: '指示・鳩・ネタバレ・対立煽り・杞憂を強めに抑えます',
   peace: 'ネタバレを含むすべてのカテゴリを抑えます',
 };
 
@@ -75,7 +75,7 @@ export const DEFAULT_SETTINGS: SettingsV1 = {
       pigeon: category(false, 0.8),
       comparison: category(false, 0.8),
       concern: category(false, 0.7),
-      spoiler: category(false, 0.8),
+      spoiler: category(true, 0.9),
       backseat: category(false, 1),
       blame: category(false, 1),
       personal_attack: category(true, 1),
@@ -88,7 +88,7 @@ export const DEFAULT_SETTINGS: SettingsV1 = {
       pigeon: category(true, 0.95),
       comparison: category(true, 0.95),
       concern: category(true, 0.8),
-      spoiler: category(false, 0.8),
+      spoiler: category(true, 0.9),
       backseat: category(true, 1),
       blame: category(true, 1),
       personal_attack: category(true, 1),

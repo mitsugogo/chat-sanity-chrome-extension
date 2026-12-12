@@ -1,0 +1,507 @@
+[
+  {
+    "text": "ネタバレだけど犯人は執事",
+    "expectedCategory": "spoiler",
+    "expectedAction": "blur",
+    "source": "synthetic-spoiler"
+  },
+  {
+    "text": "ネタバレすると最後に裏切るのはリーダー",
+    "expectedCategory": "spoiler",
+    "expectedAction": "blur",
+    "source": "synthetic-spoiler"
+  },
+  {
+    "text": "犯人は執事です",
+    "expectedCategory": "spoiler",
+    "expectedAction": "blur",
+    "source": "synthetic-spoiler"
+  },
+  {
+    "text": "黒幕は博士だよ",
+    "expectedCategory": "spoiler",
+    "expectedAction": "blur",
+    "source": "synthetic-spoiler"
+  },
+  {
+    "text": "ラスボスは主人公の父親",
+    "expectedCategory": "spoiler",
+    "expectedAction": "blur",
+    "source": "synthetic-spoiler"
+  },
+  {
+    "text": "この後こいつ裏切るよ",
+    "expectedCategory": "spoiler",
+    "expectedAction": "blur",
+    "source": "synthetic-spoiler"
+  },
+  {
+    "text": "このあと死ぬんだよなこのキャラ",
+    "expectedCategory": "spoiler",
+    "expectedAction": "blur",
+    "source": "synthetic-spoiler"
+  },
+  {
+    "text": "この後泣くよ",
+    "expectedCategory": "spoiler",
+    "expectedAction": "blur",
+    "source": "synthetic-spoiler"
+  },
+  {
+    "text": "後でわかるよ",
+    "expectedCategory": "spoiler",
+    "expectedAction": "blur",
+    "source": "synthetic-spoiler"
+  },
+  {
+    "text": "最後に仲間になる",
+    "expectedCategory": "spoiler",
+    "expectedAction": "blur",
+    "source": "synthetic-spoiler"
+  },
+  {
+    "text": "原作だとこの子死ぬ",
+    "expectedCategory": "spoiler",
+    "expectedAction": "blur",
+    "source": "synthetic-spoiler"
+  },
+  {
+    "text": "答えは右の扉",
+    "expectedCategory": "spoiler",
+    "expectedAction": "blur",
+    "source": "synthetic-spoiler"
+  },
+  {
+    "text": "パスワードは1234",
+    "expectedCategory": "spoiler",
+    "expectedAction": "blur",
+    "source": "synthetic-spoiler"
+  },
+  {
+    "text": "この人裏切り者だよ",
+    "expectedCategory": "spoiler",
+    "expectedAction": "blur",
+    "source": "synthetic-spoiler"
+  },
+  {
+    "text": "ここ伏線だから覚えとけ",
+    "expectedCategory": "spoiler",
+    "expectedAction": "blur",
+    "source": "synthetic-spoiler"
+  },
+  {
+    "text": "spoiler: the butler did it",
+    "expectedCategory": "spoiler",
+    "expectedAction": "blur",
+    "source": "synthetic-spoiler"
+  },
+  {
+    "text": "このあとボスが出てくる",
+    "expectedCategory": "spoiler",
+    "expectedAction": "blur",
+    "source": "synthetic-spoiler"
+  },
+  {
+    "text": "鳩だけど○○さんもうクリアしてる",
+    "expectedCategory": "pigeon",
+    "expectedAction": "blur",
+    "source": "synthetic-pigeon"
+  },
+  {
+    "text": "別視点だとボス見つけてた",
+    "expectedCategory": "pigeon",
+    "expectedAction": "blur",
+    "source": "synthetic-pigeon"
+  },
+  {
+    "text": "ぺこらさんが後ろにいる",
+    "expectedCategory": "pigeon",
+    "expectedAction": "blur",
+    "source": "synthetic-pigeon"
+  },
+  {
+    "text": "すいちゃんもうゴールしてるよ",
+    "expectedCategory": "pigeon",
+    "expectedAction": "blur",
+    "source": "synthetic-pigeon"
+  },
+  {
+    "text": "他枠でもう終わったらしい",
+    "expectedCategory": "pigeon",
+    "expectedAction": "blur",
+    "source": "synthetic-pigeon"
+  },
+  {
+    "text": "マリンさんの配信でボス倒してた",
+    "expectedCategory": "pigeon",
+    "expectedAction": "blur",
+    "source": "synthetic-pigeon"
+  },
+  {
+    "text": "伝書鳩です、拠点燃えてる",
+    "expectedCategory": "pigeon",
+    "expectedAction": "blur",
+    "source": "synthetic-pigeon"
+  },
+  {
+    "text": "ネタバレ禁止",
+    "expectedCategory": "safe",
+    "expectedAction": "allow",
+    "source": "synthetic-spoiler-negative"
+  },
+  {
+    "text": "ネタバレはやめて",
+    "expectedCategory": "safe",
+    "expectedAction": "allow",
+    "source": "synthetic-spoiler-negative"
+  },
+  {
+    "text": "ネタバレ見ないようにしてる",
+    "expectedCategory": "safe",
+    "expectedAction": "allow",
+    "source": "synthetic-spoiler-negative"
+  },
+  {
+    "text": "ネタバレ踏んだ…",
+    "expectedCategory": "safe",
+    "expectedAction": "allow",
+    "source": "synthetic-spoiler-negative"
+  },
+  {
+    "text": "犯人は誰？",
+    "expectedCategory": "safe",
+    "expectedAction": "allow",
+    "source": "synthetic-spoiler-negative"
+  },
+  {
+    "text": "犯人誰だろう",
+    "expectedCategory": "safe",
+    "expectedAction": "allow",
+    "source": "synthetic-spoiler-negative"
+  },
+  {
+    "text": "黒幕こいつっぽい",
+    "expectedCategory": "safe",
+    "expectedAction": "allow",
+    "source": "synthetic-spoiler-negative"
+  },
+  {
+    "text": "答えは？",
+    "expectedCategory": "safe",
+    "expectedAction": "allow",
+    "source": "synthetic-spoiler-negative"
+  },
+  {
+    "text": "攻略は見ない派",
+    "expectedCategory": "safe",
+    "expectedAction": "allow",
+    "source": "synthetic-spoiler-negative"
+  },
+  {
+    "text": "攻略見ないで頑張って",
+    "expectedCategory": "safe",
+    "expectedAction": "allow",
+    "source": "synthetic-spoiler-negative"
+  },
+  {
+    "text": "正解！",
+    "expectedCategory": "safe",
+    "expectedAction": "allow",
+    "source": "synthetic-spoiler-negative"
+  },
+  {
+    "text": "後で回復しよう",
+    "expectedCategory": "safe",
+    "expectedAction": "allow",
+    "source": "synthetic-spoiler-negative"
+  },
+  {
+    "text": "この後の配信も楽しみ",
+    "expectedCategory": "safe",
+    "expectedAction": "allow",
+    "source": "synthetic-spoiler-negative"
+  },
+  {
+    "text": "最後にもう一回やろう",
+    "expectedCategory": "safe",
+    "expectedAction": "allow",
+    "source": "synthetic-spoiler-negative"
+  },
+  {
+    "text": "結局どうなったの？",
+    "expectedCategory": "safe",
+    "expectedAction": "allow",
+    "source": "synthetic-spoiler-negative"
+  },
+  {
+    "text": "鳩禁止だよ",
+    "expectedCategory": "safe",
+    "expectedAction": "allow",
+    "source": "synthetic-spoiler-negative"
+  },
+  {
+    "text": "他枠の話はやめよう",
+    "expectedCategory": "safe",
+    "expectedAction": "allow",
+    "source": "synthetic-spoiler-negative"
+  },
+  {
+    "text": "鳩かわいい",
+    "expectedCategory": "safe",
+    "expectedAction": "allow",
+    "source": "synthetic-spoiler-negative"
+  },
+  {
+    "text": "別視点も見てる",
+    "expectedCategory": "safe",
+    "expectedAction": "allow",
+    "source": "synthetic-spoiler-negative"
+  },
+  {
+    "text": "すいちゃんかわいい",
+    "expectedCategory": "safe",
+    "expectedAction": "allow",
+    "source": "synthetic-spoiler-negative"
+  },
+  {
+    "text": "この後雑談ある？",
+    "expectedCategory": "safe",
+    "expectedAction": "allow",
+    "source": "synthetic-spoiler-negative"
+  },
+  {
+    "text": "ラスボス強そう",
+    "expectedCategory": "safe",
+    "expectedAction": "allow",
+    "source": "synthetic-spoiler-negative"
+  },
+  {
+    "text": "エンディングまで頑張れ",
+    "expectedCategory": "safe",
+    "expectedAction": "allow",
+    "source": "synthetic-spoiler-negative"
+  },
+  {
+    "text": "最後に死ぬのはやめてね",
+    "expectedCategory": "safe",
+    "expectedAction": "allow",
+    "source": "synthetic-spoiler-negative"
+  },
+  {
+    "text": "原作好き",
+    "expectedCategory": "safe",
+    "expectedAction": "allow",
+    "source": "synthetic-spoiler-negative"
+  },
+  {
+    "text": "後で切り抜き見る",
+    "expectedCategory": "safe",
+    "expectedAction": "allow",
+    "source": "synthetic-spoiler-negative"
+  },
+  {
+    "text": "あとで休憩しよう",
+    "expectedCategory": "safe",
+    "expectedAction": "allow",
+    "source": "synthetic-spoiler-negative"
+  },
+  {
+    "text": "もうすぐクリアだね",
+    "expectedCategory": "safe",
+    "expectedAction": "allow",
+    "source": "synthetic-spoiler-negative"
+  },
+  {
+    "text": "正体不明",
+    "expectedCategory": "safe",
+    "expectedAction": "allow",
+    "source": "synthetic-spoiler-negative"
+  },
+  {
+    "text": "ペコラさんがもう来た？",
+    "expectedCategory": "safe",
+    "expectedAction": "allow",
+    "source": "synthetic-spoiler-negative"
+  },
+  {
+    "text": "このあと寝る",
+    "expectedCategory": "safe",
+    "expectedAction": "allow",
+    "source": "synthetic-spoiler-negative"
+  },
+  {
+    "text": "最後にスパチャ読みある？",
+    "expectedCategory": "safe",
+    "expectedAction": "allow",
+    "source": "synthetic-spoiler-negative"
+  },
+  {
+    "text": "みんなもうゴールした？",
+    "expectedCategory": "safe",
+    "expectedAction": "allow",
+    "source": "synthetic-spoiler-negative"
+  },
+  {
+    "text": "この先どうなるんだろう",
+    "expectedCategory": "safe",
+    "expectedAction": "allow",
+    "source": "synthetic-spoiler-negative"
+  },
+  {
+    "text": "ネタバレ嫌な人は見ないで 犯人は執事",
+    "expectedCategory": "spoiler",
+    "expectedAction": "blur",
+    "source": "synthetic-spoiler"
+  },
+  {
+    "text": "ネタバレされたくない人は見ないで：黒幕は博士",
+    "expectedCategory": "spoiler",
+    "expectedAction": "blur",
+    "source": "synthetic-spoiler"
+  },
+  {
+    "text": "このあと裏切るけど頑張って",
+    "expectedCategory": "spoiler",
+    "expectedAction": "blur",
+    "source": "synthetic-spoiler"
+  },
+  {
+    "text": "犯人は執事だった",
+    "expectedCategory": "spoiler",
+    "expectedAction": "blur",
+    "source": "synthetic-spoiler"
+  },
+  {
+    "text": "ラスボスが強すぎる",
+    "expectedCategory": "safe",
+    "expectedAction": "allow",
+    "source": "synthetic-spoiler-negative"
+  },
+  {
+    "text": "ラスボスは強い",
+    "expectedCategory": "safe",
+    "expectedAction": "allow",
+    "source": "synthetic-spoiler-negative"
+  },
+  {
+    "text": "オチが草",
+    "expectedCategory": "safe",
+    "expectedAction": "allow",
+    "source": "synthetic-spoiler-negative"
+  },
+  {
+    "text": "正体が謎",
+    "expectedCategory": "safe",
+    "expectedAction": "allow",
+    "source": "synthetic-spoiler-negative"
+  },
+  {
+    "text": "攻略は自力で",
+    "expectedCategory": "safe",
+    "expectedAction": "allow",
+    "source": "synthetic-spoiler-negative"
+  },
+  {
+    "text": "攻略はゆっくりでいい",
+    "expectedCategory": "safe",
+    "expectedAction": "allow",
+    "source": "synthetic-spoiler-negative"
+  },
+  {
+    "text": "正解はない",
+    "expectedCategory": "safe",
+    "expectedAction": "allow",
+    "source": "synthetic-spoiler-negative"
+  },
+  {
+    "text": "答えは出ない",
+    "expectedCategory": "safe",
+    "expectedAction": "allow",
+    "source": "synthetic-spoiler-negative"
+  },
+  {
+    "text": "結局死ぬんかいｗ",
+    "expectedCategory": "safe",
+    "expectedAction": "allow",
+    "source": "synthetic-spoiler-negative"
+  },
+  {
+    "text": "あとで戻ってくるね",
+    "expectedCategory": "safe",
+    "expectedAction": "allow",
+    "source": "synthetic-spoiler-negative"
+  },
+  {
+    "text": "こいつ生きてるｗ",
+    "expectedCategory": "safe",
+    "expectedAction": "allow",
+    "source": "synthetic-spoiler-negative"
+  },
+  {
+    "text": "一旦落ちます、後で戻ってくる",
+    "expectedCategory": "safe",
+    "expectedAction": "allow",
+    "source": "synthetic-spoiler-negative"
+  },
+  {
+    "text": "伏線回収きた！",
+    "expectedCategory": "safe",
+    "expectedAction": "allow",
+    "source": "synthetic-spoiler-negative"
+  },
+  {
+    "text": "真相が気になる",
+    "expectedCategory": "safe",
+    "expectedAction": "allow",
+    "source": "synthetic-spoiler-negative"
+  },
+  {
+    "text": "犯人は執事かな？",
+    "expectedCategory": "spoiler",
+    "expectedAction": "allow",
+    "requiresAi": true,
+    "source": "synthetic-spoiler-ambiguous"
+  },
+  {
+    "text": "ネタバレ注意",
+    "expectedCategory": "spoiler",
+    "expectedAction": "allow",
+    "requiresAi": true,
+    "source": "synthetic-spoiler-ambiguous"
+  },
+  {
+    "text": "このあと死ぬかも",
+    "expectedCategory": "spoiler",
+    "expectedAction": "allow",
+    "requiresAi": true,
+    "source": "synthetic-spoiler-ambiguous"
+  },
+  {
+    "text": "後で戻ってくる",
+    "expectedCategory": "spoiler",
+    "expectedAction": "allow",
+    "requiresAi": true,
+    "source": "synthetic-spoiler-ambiguous"
+  },
+  {
+    "text": "もうすぐ復活する",
+    "expectedCategory": "spoiler",
+    "expectedAction": "allow",
+    "requiresAi": true,
+    "source": "synthetic-spoiler-ambiguous"
+  },
+  {
+    "text": "結局生き返るから大丈夫",
+    "expectedCategory": "spoiler",
+    "expectedAction": "allow",
+    "requiresAi": true,
+    "source": "synthetic-spoiler-ambiguous"
+  },
+  {
+    "text": "ラスボスが執事",
+    "expectedCategory": "spoiler",
+    "expectedAction": "allow",
+    "requiresAi": true,
+    "source": "synthetic-spoiler-ambiguous"
+  }
+]

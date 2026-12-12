@@ -204,4 +204,61 @@ describe('LLMなし分類器の評価フィクスチャ', () => {
       ).toBe(fixture.expectedConflictIncrease);
     }
   });
+
+  it('ネタバレ・鳩は既定プリセットでモザイクにし、注意・予想・質問は表示する', () => {
+    const withoutAi = structuredClone(DEFAULT_SETTINGS);
+    withoutAi.lmStudio.enabled = false;
+    withoutAi.localAiMode = 'disabled';
+    const withAi = structuredClone(DEFAULT_SETTINGS);
+    withAi.lmStudio.enabled = true;
+    const evaluate = createFilterEngine();
+    const evaluateWithAi = createFilterEngine();
+    let mosaicked = 0;
+    let positives = 0;
+    for (const [index, fixture] of readFixtures('spoiler-pigeon').entries()) {
+      const label = `${fixture.source}: ${fixture.text}`;
+      const result = evaluate(message(fixture.text, index * 100), withoutAi);
+      if (fixture.requiresAi) {
+        // Hedged or mechanic-only mentions are not mosaicked by rules alone,
+        // but they are handed to the local AI for a semantic check.
+        expect(result.action, label).toBe('allow');
+        const ai = evaluateWithAi(message(fixture.text, index * 100), withAi);
+        expect(ai.needsAi, label).toBe(true);
+        expect(ai.categories, label).toContain(fixture.expectedCategory);
+        continue;
+      }
+      if (fixture.expectedCategory === 'safe') {
+        expect(result.action, label).toBe('allow');
+        expect(result.categories, label).not.toContain('spoiler');
+        expect(result.categories, label).not.toContain('pigeon');
+        continue;
+      }
+      positives += 1;
+      expect(result.categories, label).toContain(fixture.expectedCategory);
+      expect(result.action, label).toBe(fixture.expectedAction);
+      if (result.action === 'blur' || result.action === 'hide') mosaicked += 1;
+    }
+    expect(mosaicked / positives).toBe(1);
+  });
+
+  it('既存の評価文でネタバレ・鳩の誤検出を増やさない', () => {
+    const settings = structuredClone(DEFAULT_SETTINGS);
+    settings.lmStudio.enabled = false;
+    settings.localAiMode = 'disabled';
+    const evaluate = createFilterEngine();
+    const texts = ['positive', 'hard-negative', 'ambiguous'].flatMap((name) =>
+      readFixtures(name)
+        .filter(
+          (fixture) =>
+            fixture.expectedCategory !== 'spoiler' &&
+            fixture.expectedCategory !== 'pigeon',
+        )
+        .map((fixture) => fixture.text),
+    );
+    for (const [index, text] of texts.entries()) {
+      const result = evaluate(message(text, 5_000 + index * 100), settings);
+      expect(result.categories, text).not.toContain('spoiler');
+      expect(result.categories, text).not.toContain('pigeon');
+    }
+  });
 });

@@ -35,6 +35,8 @@ export interface ExtractedFeatures {
   complaint: FeatureResult;
   safeContext: FeatureResult;
   question: FeatureResult;
+  spoiler: FeatureResult;
+  pigeon: FeatureResult;
   names: string[];
 }
 
@@ -127,6 +129,295 @@ const POWERPRO_LINEUP_CHANGE = [
   /(?:打順|[0-9]+番).{0,16}(?:上げて|下げて|変えて|代えて|にして)[!！?？〜～ー]*$/u,
 ];
 
+// --- Spoiler / pigeon -------------------------------------------------------
+// Spoilers are irreversible for the viewer, so the detectors favour recall for
+// assertive statements and hand hedged speculation to the local AI instead of
+// deciding it here. Requests not to spoil and self-reports stay safe.
+const SPOILER_NEGATION =
+  /(?:ネタバレ|ねたばれ|ネタばれ|spoilers?)(?:は|を|も|とか|系|コメ|コメント|厨)?(?:禁止|厳禁|やめ|止め|ng|ダメ|だめ|駄目|しないで|するな|すんな|控え|よくない|良くない|見ない|見たくない|見てない|踏ま|踏ん|避け|なし|無し|せず|しない|勘弁|気をつけ|気を付け|嫌|いや|怖|食らっ|くらっ|喰らっ|された|されて|やな|ノー|no)/iu;
+const SPOILER_DECLARATION =
+  /(?:ネタバレ|ねたばれ|ネタばれ)(?:に)?(?:なる|なっちゃう|なるけど|なっちゃうけど|になる|になるけど)?(?:けど|だけど|ですが|だが|すると|するけど|しちゃうと|しとくと|含む|含みます|あり|有り|注意|です|だよ|やけど)|(?:^|\s)spoilers?(?:\s|:|：|$)/iu;
+const SPOILER_REVEAL_SUBJECT =
+  /(?:真犯人|犯人|黒幕|正体|ラスボス|裏ボス|真のボス|裏切り者|内通者|人狼|真相|オチ|結末|真エンド|トゥルーエンド)(は|って|の正体は|が)/u;
+const SPOILER_ANSWER_SUBJECT =
+  /(?:答え|正解|解答|パスワード|暗証番号|謎の答え|謎解きの答え|解き方|正解ルート|攻略法)(?:は|を言うと|言うと|教えると|書くと)/u;
+const SPOILER_FUTURE_MARKER =
+  /(?:この後|このあと|この先|このさき|後で|あとで|後々|のちのち|そのうち|もうすぐ|もう少しで|次の(?:章|ステージ|ボス|エリア|話|回|チャプター)|次回|後半|終盤|最後(?:に|は|で)|最終的に|結局|ラストで|最終章|エンディングで|クリア後|周目で)/u;
+const SPOILER_STORY_EVENT =
+  /(?:死ぬ|死んじゃう|死んでしまう|亡くなる|殺される|裏切る|裏切り者|裏切られる|敵になる|仲間になる|味方になる|生き返る|復活する|再登場|戻ってくる|正体|黒幕|ラスボス|結婚する|消える|いなくなる|離脱する|闇落ち|ボスになる|犯人)/u;
+// Death, respawn and "be right back" are everyday sandbox-game chatter. They
+// only count as a story reveal when a character is named as the subject.
+const SPOILER_MECHANIC_EVENT =
+  /(?:死ぬ|死んじゃう|死んでしまう|生き返る|復活する|再登場|戻ってくる|消える|いなくなる)/u;
+const SPOILER_CHARACTER_SUBJECT =
+  /(?:こいつ|この人|この子|そいつ|その人|その子|あいつ|あの人|あの子|このキャラ|あのキャラ|主人公|ヒロイン|相棒|[ぁ-んァ-ヶ一-龠A-Za-z0-9]{1,12}(?:さん|ちゃん|くん|氏)|[ァ-ヶー]{2,12}(?:が|は|も|って))/u;
+const SPOILER_SELF_RETURN =
+  /(?:俺|おれ|私|わたし|僕|ぼく|自分|一旦|いったん|ちょっと)|(?:ね|ます|わ|ので|から)[!！。〜～ー]*$/u;
+const SPOILER_EVENT_REQUEST =
+  /^(?:の|のは|のを|のだけは|は)?(?:やめて|しないで|勘弁|避けて|嫌|いや|ダメ|だめ|やだ)/u;
+const SPOILER_HINT_EVENT =
+  /(?:(?:ボス|強敵|あいつ|あの人|あの子|[ぁ-んァ-ヶ一-龠]{1,8}(?:さん|ちゃん|くん))(?:が|も)出てくる|泣く|泣ける|驚く|びっくりする|衝撃|絶望|トラウマ|鬱展開|地獄|伏線|回収される|判明する|わかる(?:よ|から|ぞ)|分かる(?:よ|から|ぞ)|やばい(?:よ|ぞ|から)|ヤバい(?:よ|ぞ|から)|覚悟しとけ|覚悟して|楽しみにしとけ)/u;
+const SPOILER_CHARACTER_FATE =
+  /(?:こいつ|この人|この子|そいつ|その人|その子|あいつ|あの人|あの子|[ぁ-んァ-ヶ一-龠A-Za-z0-9]{2,16}(?:さん|ちゃん|くん|氏))(?:は|が|も|って)?(?:裏切る|裏切り者|黒幕|ラスボス|犯人|敵になる|仲間になる|味方になる|偽物|偽者|内通者)(?:よ|ぞ|から|んだよ|けど|です|だよ|やで|だぞ|なんだよ|だから)?[!！。ｗw草笑〜～ー]*$/u;
+const SPOILER_SOURCE_KNOWLEDGE =
+  /(?:原作|原作だと|原作では|小説版|漫画版|アニメ版|前作|続編|dlc|DLC|先の話|この先の話)(?:だと|では|で|は|の)?.{0,20}(?:死ぬ|裏切る|仲間になる|敵になる|正体|黒幕|犯人|結末|オチ|判明|生きてる|ラスボス)/u;
+const SPOILER_FORESHADOW =
+  /(?:ここ|これ|この[ぁ-んァ-ヶ一-龠]{1,6}|今の|いまの|それ)(?:は|が|も)?伏線(?:だから|やで|だよ|です|だぞ|な|ね|だね|だな|[!！]|$)/u;
+const SPOILER_QUESTION_WORD =
+  /(?:誰|だれ|どれ|何|なに|なん|どこ|いつ|どうなる|どうなん|どっち|教えて)/u;
+const SPOILER_HEDGE =
+  /(?:かな|かも|だろう|だろ[?？]|でしょ|じゃね|じゃない[?？]|と思う|気がする|予想|考察|説|ありそう|怪しい|あやしい|っぽい|ぽい|疑ってる|気になる|楽しみ|知りたい|わからん|分からん|わかんない|らしい[?？])/u;
+const SPOILER_LAUGHTER = /(?:[wｗ]{1,}|草|笑|んかい)[!！。?？〜～ー]*$/u;
+const SPOILER_COPULA_END =
+  /(?:でした|です|だった|だよ|だぞ|だね|だな|だわ|だから|やで|やん|じゃん|だ|よ|ね|な|ぞ|わ)$/u;
+// A reveal names someone or something (「犯人は執事」「答えは右の扉」).
+// Adjective or verb predicates (「ラスボスは強い」「答えは出ない」) only
+// evaluate the game and are left alone.
+const SPOILER_PREDICATE_END =
+  /(?:い|る|た|すぎ|過ぎ|ます|ません|て|で|ず|ない|そう)$/u;
+const SPOILER_VAGUE_VALUE =
+  /^(?:謎|不明|未定|秘密|内緒|草|[wｗ]+|笑|知らん|分からん|わからん|まだ|後で|あとで|自力|自分|それ|これ|あれ|どれ|これから|楽しみ|ノーヒント|いらない|簡単|難しい)$/u;
+
+function namesIdentity(rest: string): boolean {
+  const segment =
+    rest.replace(/^[\s、:：]+/u, '').split(/[\s、。,，!！?？…]/u)[0] ?? '';
+  const core = segment
+    .replace(/[ｗw草笑〜～ー]+$/u, '')
+    .replace(SPOILER_COPULA_END, '');
+  return (
+    core.length > 0 &&
+    core.length <= 16 &&
+    !SPOILER_VAGUE_VALUE.test(core) &&
+    !SPOILER_PREDICATE_END.test(core)
+  );
+}
+
+const PIGEON_NEGATION =
+  /(?:鳩|伝書鳩|他枠|別枠|他視点|別視点|他の配信|別の配信)(?:の話|情報|行為|コメ)?(?:は|を|も)?(?:禁止|厳禁|やめ|止め|ng|ダメ|だめ|駄目|しないで|するな|すんな|控え|よくない|良くない|持ち込(?:まない|むな|み禁止)|なし|無し|勘弁)/iu;
+const PIGEON_EXPLICIT =
+  /(?:^|[^ぁ-んァ-ヶ一-龠])(?:鳩|伝書鳩)(?:です|だけど|ですが|だが|情報|報告|すると|失礼|ごめん|注意|になるけど|やけど)/u;
+const PIGEON_OTHER_STREAM =
+  /(?:他枠|別枠|他視点|別視点|他の配信|別の配信|他の枠|別の枠|(?:[ぁ-んァ-ヶ一-龠A-Za-z0-9]{2,12}(?:さん|ちゃん|くん|氏))の(?:視点|配信|枠))(?:だと|では|でも|で|から|見たら|見てたら|の情報)?.{0,24}(?:言ってた|話してた|見つけ|やってる|終わ|始ま|来た|来てる|いた|いる|向かって|クリア|倒し|死んだ|ゲット|手に入れ|着いた|到着|らしい|って)/u;
+const PIGEON_OTHER_PERSON =
+  /(?:[ぁ-んァ-ヶ一-龠A-Za-z0-9]{2,12}(?:さん|ちゃん|くん|氏|先輩)|他の(?:人|子|メンバー|チーム)|別の(?:人|子|メンバー|チーム))(?:が|は|も)?(?:もう|既に|すでに|さっき|今|いま)/u;
+const PIGEON_PROGRESS_EVENT =
+  /(?:クリア|ゴール|到着|着いて|着いた|見つけ|倒し|手に入れ|ゲット|捕まえ|発見|向かって|来てる|来た|終わって|終わった|拠点|近く|後ろ)/u;
+const PIGEON_LOCATION =
+  /(?:[ぁ-んァ-ヶ一-龠A-Za-z0-9]{2,12}(?:さん|ちゃん|くん|氏|先輩)|他の(?:人|子|メンバー|チーム)|別の(?:人|子|メンバー|チーム))(?:が|は|も)?(?:近く|後ろ|すぐそこ|そっち|こっち|隣|真上|真下|裏)(?:に|まで)?(?:いる|来てる|向かってる|おる|隠れてる|待ち伏せ)/u;
+
+/** Detect statements that reveal upcoming story or puzzle content. */
+export function detectSpoiler(text: string): FeatureResult {
+  if (isObviouslySafe(text)) return { matched: false, score: 0 };
+  // 「ネタバレ嫌な人は見ないで 犯人は執事」: a warning does not excuse the
+  // reveal that follows it, so only the text after the warning is checked.
+  const negation = SPOILER_NEGATION.exec(text);
+  const scope = negation
+    ? text.slice(negation.index + negation[0].length)
+    : text;
+  if (!scope) return { matched: false, score: 0 };
+  const question = QUESTION.test(scope);
+  const hedged = SPOILER_HEDGE.test(scope);
+  const laughing = SPOILER_LAUGHTER.test(scope);
+  // Below dim / weight (0.5 / 0.9) so it is never mosaicked by rules alone,
+  // and above the AI band floor even after the question/laughter modifier.
+  const speculation = (reason = '展開予想・考察の文脈確認候補') => ({
+    matched: true,
+    score: 0.45,
+    reason,
+    feature: 'spoiler-speculation',
+  });
+
+  const declaration = negation ? null : SPOILER_DECLARATION.exec(scope);
+  if (declaration) {
+    const rest = scope
+      .slice(declaration.index + declaration[0].length)
+      .replace(/^[\s、。:：!！]+/u, '');
+    if (rest.length >= 3 && !question) {
+      return {
+        matched: true,
+        score: 0.96,
+        reason: 'ネタバレを明示した上で内容を書く表現',
+        feature: 'spoiler-declared',
+      };
+    }
+    return {
+      matched: true,
+      score: 0.45,
+      reason: 'ネタバレ予告の文脈確認候補',
+      feature: 'spoiler-warning-only',
+    };
+  }
+
+  const reveal = SPOILER_REVEAL_SUBJECT.exec(scope);
+  if (reveal) {
+    const rest = scope.slice(reveal.index + reveal[0].length);
+    if (
+      rest.length > 0 &&
+      !SPOILER_QUESTION_WORD.test(rest) &&
+      namesIdentity(rest)
+    ) {
+      if (question || hedged || reveal[1] === 'が') return speculation();
+      return {
+        matched: true,
+        score: 0.92,
+        reason: '犯人・正体・結末を断定する表現',
+        feature: 'spoiler-reveal',
+      };
+    }
+  }
+
+  const answer = SPOILER_ANSWER_SUBJECT.exec(scope);
+  if (answer) {
+    const rest = scope.slice(answer.index + answer[0].length);
+    if (
+      !question &&
+      !hedged &&
+      !SPOILER_QUESTION_WORD.test(rest) &&
+      namesIdentity(rest)
+    ) {
+      return {
+        matched: true,
+        score: 0.9,
+        reason: '謎解き・攻略の答えを示す表現',
+        feature: 'spoiler-answer',
+      };
+    }
+  }
+
+  if (SPOILER_SOURCE_KNOWLEDGE.test(scope)) {
+    return question || hedged
+      ? speculation('原作・先の展開に触れる文脈確認候補')
+      : {
+          matched: true,
+          score: 0.88,
+          reason: '原作や先の展開の知識を持ち込む表現',
+          feature: 'spoiler-source-knowledge',
+        };
+  }
+
+  if (SPOILER_CHARACTER_FATE.test(scope)) {
+    if (hedged || laughing) return speculation();
+    return {
+      matched: true,
+      score: 0.84,
+      reason: '登場人物の正体・立場を断定する表現',
+      feature: 'spoiler-character-fate',
+    };
+  }
+
+  const future = SPOILER_FUTURE_MARKER.exec(scope);
+  if (future) {
+    const windowStart = future.index;
+    const window = scope.slice(
+      windowStart,
+      windowStart + future[0].length + 28,
+    );
+    const story = SPOILER_STORY_EVENT.exec(window);
+    const event = story ?? SPOILER_HINT_EVENT.exec(window);
+    if (event) {
+      const after = scope.slice(windowStart + event.index + event[0].length);
+      // 「最後に死ぬのはやめてね」 asks for an outcome; it reveals nothing.
+      if (SPOILER_EVENT_REQUEST.test(after))
+        return { matched: false, score: 0 };
+      const returning = /(?:戻ってくる|再登場)/u.test(event[0]);
+      if (returning && SPOILER_SELF_RETURN.test(scope))
+        return { matched: false, score: 0 };
+      const mechanicOnly =
+        Boolean(story) &&
+        SPOILER_MECHANIC_EVENT.test(event[0]) &&
+        !SPOILER_CHARACTER_SUBJECT.test(scope);
+      // 「結局死ぬんかいｗ」 is a reaction to gameplay, not a reveal.
+      if (mechanicOnly && laughing) return { matched: false, score: 0 };
+      if (question || hedged || laughing || mechanicOnly) return speculation();
+      return story
+        ? {
+            matched: true,
+            score: 0.84,
+            reason: '先の展開を明かす表現',
+            feature: 'spoiler-future-event',
+          }
+        : {
+            matched: true,
+            score: 0.64,
+            reason: '先の展開をほのめかす表現',
+            feature: 'spoiler-hint',
+          };
+    }
+  }
+
+  if (SPOILER_FORESHADOW.test(scope) && !question && !laughing) {
+    return {
+      matched: true,
+      score: 0.64,
+      reason: '先の展開をほのめかす表現',
+      feature: 'spoiler-hint',
+    };
+  }
+  return { matched: false, score: 0 };
+}
+
+/** Detect information carried over from another participant's stream. */
+export function detectPigeon(
+  text: string,
+  knownNames: string[] = [],
+): FeatureResult {
+  if (isObviouslySafe(text) || PIGEON_NEGATION.test(text))
+    return { matched: false, score: 0 };
+  if (PIGEON_EXPLICIT.test(text)) {
+    return {
+      matched: true,
+      score: 0.92,
+      reason: '鳩であることを明示した情報の持ち込み',
+      feature: 'pigeon-explicit',
+    };
+  }
+  if (QUESTION.test(text) && !/(?:らしい|って)[?？]/u.test(text))
+    return { matched: false, score: 0 };
+  if (PIGEON_OTHER_STREAM.test(text)) {
+    return {
+      matched: true,
+      score: 0.86,
+      reason: '別視点・他配信の情報を持ち込む表現',
+      feature: 'pigeon-other-stream',
+    };
+  }
+  if (PIGEON_LOCATION.test(text)) {
+    return {
+      matched: true,
+      score: 0.74,
+      reason: '他参加者の位置を伝える表現',
+      feature: 'pigeon-location',
+    };
+  }
+  const otherPerson = PIGEON_OTHER_PERSON.exec(text);
+  const knownProgress = knownNames.some(
+    (name) =>
+      name.length > 0 &&
+      new RegExp(
+        `${escapeRegExp(name)}(?:さん|ちゃん|くん|氏)?(?:が|は|も)(?:もう|既に|すでに|さっき)`,
+        'u',
+      ).test(text),
+  );
+  if (
+    (otherPerson || knownProgress) &&
+    PIGEON_PROGRESS_EVENT.test(
+      otherPerson ? text.slice(otherPerson.index) : text,
+    )
+  ) {
+    return {
+      matched: true,
+      score: 0.72,
+      reason: '他参加者の進行状況を伝える表現',
+      feature: 'pigeon-progress',
+    };
+  }
+  return { matched: false, score: 0 };
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+}
+
 function hasPersonOrRoleTarget(target: TargetMatch): boolean {
   return target.targetType === 'person' || target.targetType === 'role';
 }
@@ -160,7 +451,10 @@ export function detectTarget(
   return { matched: false, targetType: 'unknown' };
 }
 
-export function detectImperative(text: string): FeatureResult {
+export function detectImperative(
+  text: string,
+  target = detectTarget(text),
+): FeatureResult {
   if (isObviouslySafe(text))
     return { matched: false, score: 0, feature: 'safe-context' };
 
@@ -173,7 +467,6 @@ export function detectImperative(text: string): FeatureResult {
   if (commentAudience) return { matched: false, score: 0 };
 
   const tentative = TENTATIVE.test(text);
-  const target = detectTarget(text);
   if (STRONG_IMPERATIVE.some((pattern) => pattern.test(text))) {
     if (tentative)
       return {
@@ -401,8 +694,8 @@ export function detectPersonalAttack(
 export function detectComparison(
   text: string,
   knownNames: string[] = [],
+  target = detectTarget(text, knownNames),
 ): FeatureResult {
-  const target = detectTarget(text, knownNames);
   if (
     (target.targetType !== 'person' && target.targetType !== 'role') ||
     !COMPARISON_PATTERNS.some((pattern) => pattern.test(text))
@@ -483,12 +776,12 @@ export function extractFeatures(
   const questionMatched = QUESTION.test(text);
   return {
     target,
-    imperative: detectImperative(text),
+    imperative: detectImperative(text, target),
     powerProInstruction: detectPowerProInstruction(text),
     blame: detectBlame(text, target),
     abilityAttack: detectAbilityAttack(text, target),
     personalAttack: detectPersonalAttack(text, target),
-    comparison: detectComparison(text, knownNames),
+    comparison: detectComparison(text, knownNames, target),
     metaConflict: detectMetaConflict(text),
     complaint: detectComplaint(text),
     safeContext: detectSafeContext(text),
@@ -497,6 +790,8 @@ export function extractFeatures(
       score: questionMatched ? 0.2 : 0,
       ...(questionMatched ? { feature: 'question' } : {}),
     },
+    spoiler: detectSpoiler(text),
+    pigeon: detectPigeon(text, knownNames),
     names: knownNames,
   };
 }
