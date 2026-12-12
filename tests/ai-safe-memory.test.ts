@@ -6,6 +6,7 @@ import {
   PersistentAiSafeMemory,
   type SafeMemoryStorageArea,
 } from '../lib/local-ai/safe-memory';
+import { CLASSIFIER_PROMPT_VERSION } from '../lib/local-ai/prompt';
 import type { LmClassificationItem } from '../lib/types';
 
 class MemoryStorage implements SafeMemoryStorageArea {
@@ -37,6 +38,41 @@ const items: LmClassificationItem[] = [
 ];
 
 describe('PersistentAiSafeMemory', () => {
+  it('別バージョンのプロンプトで学習したsafeは読み込み時に破棄する', async () => {
+    const storage = new MemoryStorage();
+    const legacy = await fingerprint('犯人は執事');
+    const current = await fingerprint('このゲームかわいいね');
+    storage.values[AI_SAFE_MEMORY_STORAGE_KEY] = {
+      version: 1,
+      entries: [
+        // Learned before the prompt knew the spoiler category.
+        {
+          fingerprint: legacy,
+          providerId: 'chrome-built-in',
+          action: 'allow',
+          learnedAt: 1,
+        },
+        {
+          fingerprint: legacy,
+          providerId: 'chrome-built-in',
+          action: 'allow',
+          learnedAt: 2,
+          promptVersion: CLASSIFIER_PROMPT_VERSION - 1,
+        },
+        {
+          fingerprint: current,
+          providerId: 'chrome-built-in',
+          action: 'allow',
+          learnedAt: 3,
+          promptVersion: CLASSIFIER_PROMPT_VERSION,
+        },
+      ],
+    };
+    const memory = new PersistentAiSafeMemory(storage, fingerprint);
+    await expect(memory.lookup('犯人は執事')).resolves.toBeNull();
+    await expect(memory.listFingerprints()).resolves.toEqual([current]);
+  });
+
   it('正規化本文を標準のSHA-256へ変換する', async () => {
     await expect(fingerprintText('abc')).resolves.toBe(
       'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
@@ -65,6 +101,7 @@ describe('PersistentAiSafeMemory', () => {
           providerId: 'lm-studio',
           action: 'allow',
           confidence: 0.97,
+          promptVersion: CLASSIFIER_PROMPT_VERSION,
         }),
       ],
     });

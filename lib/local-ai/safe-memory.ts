@@ -3,6 +3,7 @@ import type {
   LmClassificationResult,
   LocalAiProviderId,
 } from '../types';
+import { CLASSIFIER_PROMPT_VERSION } from './prompt';
 import type { LocalAiClassification } from './types';
 
 export const AI_SAFE_MEMORY_PORT_NAME = 'chat-sanity-ai-safe-memory';
@@ -18,6 +19,9 @@ interface StoredSafeMemoryEntry {
   confidence?: number;
   score?: number;
   learnedAt: number;
+  /** Prompt that produced the safe verdict. Entries from older prompts are
+   * dropped on load: an older prompt may not have known a category at all. */
+  promptVersion: number;
 }
 
 interface StoredSafeMemory {
@@ -72,6 +76,7 @@ export class PersistentAiSafeMemory {
     private readonly storage: SafeMemoryStorageArea,
     private readonly createFingerprint = fingerprintText,
     private readonly maxEntries = AI_SAFE_MEMORY_MAX_ENTRIES,
+    private readonly promptVersion = CLASSIFIER_PROMPT_VERSION,
   ) {}
 
   async listFingerprints(): Promise<string[]> {
@@ -116,6 +121,7 @@ export class PersistentAiSafeMemory {
           : {}),
         ...(isProbability(result.score) ? { score: result.score } : {}),
         learnedAt,
+        promptVersion: this.promptVersion,
       });
       while (entries.size > Math.max(1, this.maxEntries)) {
         const oldest = entries.keys().next().value;
@@ -148,7 +154,11 @@ export class PersistentAiSafeMemory {
       !Array.isArray(value.entries)
     )
       return new Map();
-    const entries = value.entries.filter(isStoredSafeMemoryEntry);
+    const entries = value.entries.filter(
+      (entry): entry is StoredSafeMemoryEntry =>
+        isStoredSafeMemoryEntry(entry) &&
+        entry.promptVersion === this.promptVersion,
+    );
     entries.sort((left, right) => left.learnedAt - right.learnedAt);
     return new Map(
       entries
@@ -225,7 +235,8 @@ function isStoredSafeMemoryEntry(
     (value.confidence === undefined || isProbability(value.confidence)) &&
     (value.score === undefined || isProbability(value.score)) &&
     typeof value.learnedAt === 'number' &&
-    Number.isFinite(value.learnedAt)
+    Number.isFinite(value.learnedAt) &&
+    typeof value.promptVersion === 'number'
   );
 }
 

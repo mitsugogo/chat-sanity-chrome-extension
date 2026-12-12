@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   FLOW_CHAT_CLASSES,
   resolveFlowChatThreshold,
+  shouldExcludeFromFlowChat,
 } from '../lib/integrations/flow-chat/constants';
 import { FlowChatBridge } from '../lib/integrations/flow-chat/bridge';
 import {
@@ -155,6 +156,24 @@ describe('Flow Chat threshold and metrics', () => {
     settings.flowChat.exclusionLevel = 'custom';
     settings.flowChat.customThreshold = 0.6;
     expect(resolveFlowChatThreshold(settings)).toBe(0.6);
+  });
+
+  it('スコアが基準未満でもチャット上の表示が基準に達したら流さない', () => {
+    const settings = structuredClone(DEFAULT_SETTINGS);
+    // A spoiler mosaicked from the dim threshold scores below 0.75.
+    const mosaickedSpoiler = { score: 0.58, action: 'blur' as const };
+    expect(shouldExcludeFromFlowChat(mosaickedSpoiler, settings)).toBe(true);
+    expect(
+      shouldExcludeFromFlowChat({ score: 0.58, action: 'dim' }, settings),
+    ).toBe(false);
+    settings.flowChat.exclusionLevel = 'hide';
+    expect(shouldExcludeFromFlowChat(mosaickedSpoiler, settings)).toBe(false);
+    expect(
+      shouldExcludeFromFlowChat({ score: 0.3, action: 'hide' }, settings),
+    ).toBe(true);
+    settings.flowChat.exclusionLevel = 'custom';
+    settings.flowChat.customThreshold = 0.8;
+    expect(shouldExcludeFromFlowChat(mosaickedSpoiler, settings)).toBe(false);
   });
 
   it('メトリクスを集計しフレーム単位で合算する', () => {

@@ -584,10 +584,10 @@ describe('content integration', () => {
     await start();
     expect(requests).toHaveLength(1);
 
-    const oldest = append('queue-oldest', '回復した方がいい');
+    const oldest = append('queue-oldest', 'セーブした方がいい');
     await vi.advanceTimersByTimeAsync(0);
     expect(oldest).toHaveClass('chatsanity-pending');
-    const latest = append('queue-latest', '回復した方がいい');
+    const latest = append('queue-latest', '確認した方がいい');
     await vi.advanceTimersByTimeAsync(0);
 
     expect(oldest).not.toHaveClass('chatsanity-pending');
@@ -620,7 +620,7 @@ describe('content integration', () => {
     await start();
     expect(requests).toHaveLength(1);
 
-    const expired = append('queue-expired', '回復した方がいい');
+    const expired = append('queue-expired', 'セーブした方がいい');
     await vi.advanceTimersByTimeAsync(1_251);
     expect(expired.textContent).not.toContain('AI検閲中');
 
@@ -664,8 +664,14 @@ describe('content integration', () => {
     changeSettings(structuredClone(settings));
     await vi.advanceTimersByTimeAsync(200);
     expect(requests).toHaveLength(2);
-    expect(requests[1]?.request.items).toHaveLength(2);
+    // Both rows share one in-flight request for the identical text.
+    expect(requests[1]?.request.items).toHaveLength(1);
+    expect(first).toHaveClass('chatsanity-pending');
     expect(second).toHaveClass('chatsanity-pending');
+    resolveRequest(1, 0.95);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(first).toHaveClass('chatsanity-hidden');
+    expect(second).toHaveClass('chatsanity-hidden');
   });
   it('AI結果の本文キャッシュはTTL内だけ再利用する', async () => {
     const first = append('cache-first');

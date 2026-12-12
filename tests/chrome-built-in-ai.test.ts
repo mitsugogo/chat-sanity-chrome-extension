@@ -15,7 +15,7 @@ afterEach(() => {
 
 function createSessions(
   result = {
-    results: [{ id: 'one', category: 'backseat', confidence: 0.9 }],
+    results: [{ id: '0', category: 'backseat', confidence: 0.9 }],
   },
 ) {
   const batch = {
@@ -177,7 +177,7 @@ describe('ChromeBuiltInAiProvider', () => {
       JSON.stringify({
         results: [
           {
-            id: 'one',
+            id: '0',
             category: 'safe',
             action: 'allow',
             confidence: 1,
@@ -256,15 +256,15 @@ describe('ChromeBuiltInAiProvider', () => {
     let maxInFlight = 0;
     batch.prompt.mockImplementation(async (input: string) => {
       const parsed = JSON.parse(input) as {
-        messages: Array<{ id: string }>;
+        m: Array<{ i: string }>;
       };
       inFlight += 1;
       maxInFlight = Math.max(maxInFlight, inFlight);
       await new Promise((resolve) => setTimeout(resolve, 20));
       inFlight -= 1;
       return JSON.stringify({
-        results: parsed.messages.map((item) => ({
-          id: item.id,
+        results: parsed.m.map((item) => ({
+          id: item.i,
           category: 'safe',
           action: 'allow',
           confidence: 1,
@@ -282,5 +282,77 @@ describe('ChromeBuiltInAiProvider', () => {
     ]);
     expect(maxInFlight).toBe(1);
     expect(batch.destroy).toHaveBeenCalledTimes(2);
+  });
+
+  it('短いバッチIDと同文の集約でプロンプトと出力を軽量化する', async () => {
+    const { base, batch } = createSessions();
+    batch.prompt.mockImplementation(async () =>
+      JSON.stringify({
+        results: [
+          { id: '0', category: 'spoiler', confidence: 0.9 },
+          { id: '1', category: 'safe', confidence: 0.95 },
+        ],
+      }),
+    );
+    vi.stubGlobal('LanguageModel', {
+      availability: vi.fn(async () => 'available'),
+      create: vi.fn(async () => base),
+    });
+    const results = await new ChromeBuiltInAiProvider().classify([
+      {
+        id: 'uuid-a',
+        text: '犯人は執事',
+        sameAuthorRecent: [],
+        recentRiskyMessages: ['古い', '指示厨黙れ'],
+        conflictLevel: 0.1,
+      },
+      { id: 'uuid-b', text: 'かわいい!!', conflictLevel: 0.75 },
+      { id: 'uuid-c', text: '犯人は執事', sameAuthorRecent: ['早くしろ'] },
+    ]);
+    expect(results).toEqual([
+      { id: 'uuid-a', category: 'spoiler', action: 'blur', confidence: 0.9 },
+      { id: 'uuid-b', category: 'safe', action: 'allow', confidence: 0.95 },
+      { id: 'uuid-c', category: 'spoiler', action: 'blur', confidence: 0.9 },
+    ]);
+    const [input, options] = batch.prompt.mock.calls[0] ?? [];
+    expect(JSON.parse(input ?? '')).toEqual({
+      r: ['古い', '指示厨黙れ'],
+      m: [
+        { i: '0', t: '犯人は執事' },
+        { i: '1', t: 'かわいい!', c: 0.8 },
+      ],
+    });
+    expect(input).not.toContain('uuid');
+    expect(options).toMatchObject({
+      responseConstraint: {
+        properties: {
+          results: {
+            minItems: 2,
+            maxItems: 2,
+            items: {
+              properties: {
+                id: { enum: ['0', '1'] },
+                category: {
+                  enum: expect.arrayContaining(['spoiler', 'pigeon']),
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+  });
+
+  it('利用可能状態を短時間キャッシュして毎バッチ問い合わせない', async () => {
+    const { base } = createSessions();
+    const availability = vi.fn(async () => 'available');
+    vi.stubGlobal('LanguageModel', {
+      availability,
+      create: vi.fn(async () => base),
+    });
+    const provider = new ChromeBuiltInAiProvider();
+    await expect(provider.getAvailability()).resolves.toBe('available');
+    await expect(provider.getAvailability()).resolves.toBe('available');
+    expect(availability).toHaveBeenCalledOnce();
   });
 });

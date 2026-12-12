@@ -75,6 +75,7 @@ import {
 import {
   FLOW_CHAT_DEADLINE_MS,
   resolveFlowChatThreshold,
+  shouldExcludeFromFlowChat,
   type FlowChatDecision,
 } from '../lib/integrations/flow-chat/constants';
 import { FlowChatMetrics } from '../lib/integrations/flow-chat/metrics';
@@ -276,6 +277,29 @@ export default defineContentScript({
       });
     };
     let queue = createQueue();
+    // Bursts of the same text (copy-paste, memes) share one pending AI request
+    // instead of each taking a batch slot. The TTL cache only fills after the
+    // response, so it cannot absorb a burst on its own.
+    const inflight = new Map<string, Promise<LmClassificationResult>>();
+    const requestClassification = (
+      normalizedText: string,
+      item: Omit<LmClassificationItem, 'id' | 'text'>,
+    ): Promise<LmClassificationResult> => {
+      const existing = inflight.get(normalizedText);
+      if (existing) return existing;
+      const pending = queue.enqueue({
+        id: crypto.randomUUID(),
+        text: normalizedText,
+        ...item,
+      });
+      inflight.set(normalizedText, pending);
+      const release = () => {
+        if (inflight.get(normalizedText) === pending)
+          inflight.delete(normalizedText);
+      };
+      pending.then(release, release);
+      return pending;
+    };
 
     const finalizeFlow = (
       element: HTMLElement,
@@ -287,7 +311,7 @@ export default defineContentScript({
       const threshold = resolveFlowChatThreshold(settings);
       const score = Math.min(1, Math.max(0, result.score));
       const decision: FlowChatDecision = {
-        exclude: score >= threshold,
+        exclude: shouldExcludeFromFlowChat(result, settings),
         score,
         threshold,
         source,
@@ -389,7 +413,7 @@ export default defineContentScript({
       const { action, score } = result;
       if (
         settings.flowChat.enabled &&
-        score >= resolveFlowChatThreshold(settings)
+        shouldExcludeFromFlowChat(result, settings)
       )
         flowBridge.excludeFinalized(element);
       const category = result.categories[0] ?? 'safe';
@@ -759,14 +783,11 @@ export default defineContentScript({
         record(fallbackEntry);
       }, settings.lmStudio.timeoutMs);
 
-      void queue
-        .enqueue({
-          id: crypto.randomUUID(),
-          text: normalized,
-          sameAuthorRecent: context.sameAuthorRecent,
-          recentRiskyMessages: context.recentRiskyMessages,
-          conflictLevel: context.conflictLevel,
-        })
+      void requestClassification(normalized, {
+        sameAuthorRecent: context.sameAuthorRecent,
+        recentRiskyMessages: context.recentRiskyMessages,
+        conflictLevel: context.conflictLevel,
+      })
         .then((ai) => {
           settled = true;
           clearTimeout(fallbackTimer);
@@ -958,6 +979,7 @@ export default defineContentScript({
         flowSignatures = new WeakMap<HTMLElement, string>();
         queue.dispose();
         cache.clear();
+        inflight.clear();
         learner.clear();
         conflict.clear();
         authorHistory.clear();
@@ -1003,6 +1025,7 @@ export default defineContentScript({
       processing.reset();
       queue.dispose();
       cache.clear();
+      inflight.clear();
       learner.clear();
       conflict.clear();
       authorHistory.clear();

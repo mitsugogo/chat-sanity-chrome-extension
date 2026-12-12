@@ -10,6 +10,9 @@ describe('Zero-score Audit signals', () => {
     ['そろそろ行けば？', '婉曲的な催促'],
     ['もう進めば？', '婉曲的な行動提案'],
     ['説明してほしい', '行動要求の可能性'],
+    ['あいつ実は生きてるんだよね', 'ネタバレの可能性'],
+    ['結局そうなるんだよなあ', '先の展開に触れる可能性'],
+    ['向こうの鳩情報だと', '別視点情報の可能性'],
   ])('「%s」から%sを検出する', (text, reason) => {
     expect(matchAuditSignals(text).map((match) => match.reason)).toContain(
       reason,

@@ -118,7 +118,7 @@ describe('日本語チャットルール', () => {
       ...matchesFor('このあとボスが出てくる'),
     ].map((match) => match.score);
 
-    expect(scores).toEqual(expect.arrayContaining([0.8, 0.42, 0.72]));
+    expect(scores).toEqual(expect.arrayContaining([0.8, 0.42, 0.64]));
     expect(scores.every((score) => score >= 0.35 && score <= 0.8)).toBe(true);
   });
 

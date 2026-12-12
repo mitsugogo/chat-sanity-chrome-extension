@@ -52,6 +52,24 @@ const AUDIT_SIGNALS: ReadonlyArray<{
     boost: 0.08,
     reason: '行動の方針を示す可能性',
   },
+  {
+    expression:
+      /(?:この後|このあと|この先|後で|あとで|後々|そのうち|最後に|最終的に|結局|後半|終盤|次回|クリア後)/u,
+    boost: 0.12,
+    reason: '先の展開に触れる可能性',
+  },
+  {
+    expression:
+      /(?:黒幕|真犯人|犯人|正体|裏切|ラスボス|裏ボス|結末|オチ|真相|伏線|エンディング|生きて|死ぬ|仲間になる|敵になる|原作|ネタバレ|ねたばれ|spoiler)/iu,
+    boost: 0.2,
+    reason: 'ネタバレの可能性',
+  },
+  {
+    expression:
+      /(?:鳩|他枠|別枠|他視点|別視点|(?:さん|ちゃん|くん)(?:が|は|も)(?:もう|さっき|既に|すでに))/u,
+    boost: 0.2,
+    reason: '別視点情報の可能性',
+  },
 ];
 
 /** Signals only increase the chance of an AI audit; they never affect score. */

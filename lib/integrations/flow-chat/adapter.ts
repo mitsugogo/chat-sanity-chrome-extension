@@ -12,5 +12,6 @@ export {
   FLOW_CHAT_PROTOCOL,
   FLOW_CHAT_PROTOCOL_VERSION,
   resolveFlowChatThreshold,
+  shouldExcludeFromFlowChat,
   type FlowChatDecision,
 } from './constants';
